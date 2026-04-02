@@ -28,6 +28,12 @@ class AppConfig(BaseSettings):
         env_nested_delimiter="__",
     )
     app_name: str = Field(default=app_name)
+    warehouse_id: str = Field(default="a9e6255f0e48dafa")
+    gold_table: str = Field(default="oregon_doj_demo_catalog.dot_gold.gold_project_kpis")
+    financial_table: str = Field(default="oregon_doj_demo_catalog.dot_gold.gold_financial_summary")
+    asset_table: str = Field(default="oregon_doj_demo_catalog.dot_gold.gold_asset_summary")
+    traffic_table: str = Field(default="oregon_doj_demo_catalog.dot_gold.gold_traffic_summary")
+    planning_table: str = Field(default="oregon_doj_demo_catalog.dot_gold.gold_planning_summary")
 
     @property
     def static_assets_path(self) -> Path:

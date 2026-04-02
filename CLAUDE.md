@@ -1,89 +1,274 @@
-# apx Project
+# Claude Instructions for This Repository
 
-Full-stack Databricks App built with apx (React + Vite frontend, FastAPI backend).
+## 1. Project Overview
 
-## Do's and Don'ts
-- OpenAPI client auto-regenerates on code changes when dev servers are running - don't manually regenerate.
-- Prefer running apx related commands via MCP server if it's available.
-- Use the apx MCP `search_registry_components` and `add_component` tools to find and add shadcn/ui components.
-- When using the API calls on the frontend, use error boundaries to handle errors.
-- Run `apx dev check` command (via CLI or MCP) to check for errors in the project code after making changes.
-- If agent has access to native browser tool, use it to verify changes on the frontend. If such tool is not present or is not working, use playwright MCP to automate browser actions (e.g. screenshots, clicks, etc.).
-- Avoid unnecessary restarts of the development servers
-- **Databricks SDK:** Use the apx MCP `docs` tool to search Databricks SDK documentation instead of guessing or hallucinating API signatures.
+This project is a full-stack Databricks App built using:
+- **Frontend:** React + Vite (apx framework)
+- **Backend:** FastAPI
+- **Data Platform:** Databricks Lakehouse (Delta + Unity Catalog)
 
-## Package Management
-- **Frontend:** Use `apx bun install` or `apx bun add <dependency>` for frontend package management.
-- **Python:** Always use `uv` (never `pip`)
+The application powers a **Project Delivery Dashboard** for infrastructure/program analytics, enabling:
+- Portfolio-level insights
+- Budget vs contract tracking
+- Schedule performance (Ahead / On / Behind)
+- Drill-through analytics
 
-## Component Management
-- **Check configured registries first:** Before building custom components, check `[tool.apx.ui.registries]` in `pyproject.toml` for domain-specific registries (e.g. `@ai-elements` for chat/AI, `@animate-ui` for animations). Use `list_registry_components` with the registry name to browse available components.
-- **Finding components:** Use MCP `search_registry_components` to search across all configured registries. Results from project-configured registries are boosted.
-- **Adding components:** Use MCP `add_component` or CLI `apx components add <component> --yes` to add components
-- **Component location:** If component was added to a wrong location (e.g. stored into `src/components` instead of `src/dot/ui/components`), move it to the proper folder
-- **Component organization:** Prefer grouping components by functionality rather than by file type (e.g. `src/dot/ui/components/chat/`)
+Key business questions:
+- Which Phase 1 & 2 projects have the largest budgets?
+- What are total dollars spent and total contract values?
+- What % of projects are ahead, on, or behind schedule?
+- Which improvement types have the highest value?
+- How many projects are in each phase or near completion?
 
-## Project Structure
-Full-stack app: `src/dot/ui/` (React + Vite) and `src/dot/backend/` (FastAPI). Backend serves frontend at `/` and API at `/api`. API client auto-generated from OpenAPI schema.
+---
 
-## Dependencies & Dependency Injection
+## 2. Core Architecture Principles
 
-The `Dependency` class in `src/dot/backend/core.py` provides typed FastAPI dependencies. **Always use these instead of manually creating clients or accessing `request.app.state`.**
+### Lakehouse Design
+- Use Medallion Architecture:
+  - Bronze: raw ingestion
+  - Silver: cleaned/conformed
+  - Gold: KPI-ready tables
 
-| Dependency | Type | Description |
-|---|---|---|
-| `Dependencies.Client` | `WorkspaceClient` | Databricks client using app-level service principal credentials |
-| `Dependencies.UserClient` | `WorkspaceClient` | Databricks client authenticated on behalf of the current user (requires OBO token) |
-| `Dependencies.Config` | `AppConfig` | Application configuration loaded from environment variables |
-| `Dependencies.Session` | `Session` | SQLModel database session, scoped to request (requires lakebase addon) |
+### Data Platform Rules
+- Use Delta format only
+- Govern all data via Unity Catalog
+- Never access storage paths directly (no `abfss://` in production logic)
 
-## Models & API
-- **3-model pattern:** `Entity` (DB), `EntityIn` (input), `EntityOut` (output)
-- **API routes must have:** `response_model` and `operation_id` for client generation
+### App Architecture
+- Backend serves:
+  - `/` → frontend
+  - `/api` → FastAPI endpoints
+- OpenAPI schema auto-generates frontend client
 
-## Frontend Rules
-- **Routing:** `@tanstack/react-router` (routes in `src/dot/ui/routes/`)
-- **Data fetching:** Always use `useXSuspense` hooks with `Suspense` and `Skeleton` components
-- **Pattern:** Render static elements immediately, fetch API data with suspense
-- **Components:** Use shadcn/ui, add to `src/dot/ui/components/`
-- **Data access:** Use `selector()` function for clean destructuring (e.g., `const {data: profile} = useProfileSuspense(selector())`)
+---
 
-## MCP Tools Reference
+## 3. Databricks & Data Modeling Standards
 
-This project is configured with the **apx MCP server** (see `.mcp.json`). Always prefer MCP tools over CLI commands — they are faster and provide structured output.
+### Core Entities
+- Projects
+- Phases (Phase 1, Phase 2, Phase 3, Construction)
+- Budgets / Contracts / Spend
+- Improvement Types
+- Fund Types
+- Schedule Status
 
-| Tool | Description |
-|------|-------------|
-| `start` | Start development server and return the URL |
-| `stop` | Stop the development server |
-| `restart` | Restart the development server (preserves port if possible) |
-| `logs` | Fetch recent dev server logs |
-| `check` | Check project code for errors (runs tsc and ty checks in parallel) |
-| `refresh_openapi` | Regenerate OpenAPI schema and API client |
-| `search_registry_components` | Search shadcn registry components using semantic search |
-| `list_registry_components` | List all available components in a specific registry |
-| `add_component` | Add a component to the project |
-| `routes` | List all API routes with parameters, schemas, and generated hook names |
-| `docs` | Search Databricks SDK documentation for code examples and API references |
-| `databricks_apps_logs` | Fetch logs from deployed Databricks app using Databricks CLI |
-| `get_route_info` | Get code example for using a specific API route |
-| `feedback_prepare` | Prepare a feedback issue for review. Returns formatted title, body, and browser URL |
-| `feedback_submit` | Submit a prepared feedback issue as a public GitHub issue |
+### Required Metrics
+- Total Budget
+- Total Contract Value
+- Dollars Spent
+- % Complete
+- Schedule Distribution:
+  - Ahead
+  - On Track
+  - Behind
 
-## Development Commands
+### Gold Layer Expectations
+- All dashboard KPIs must be precomputed
+- Metrics must be consistent and reusable
+- Avoid recomputing logic in frontend or BI
 
-CLI equivalents (use MCP tools above when available):
+---
 
-| Command | Description |
-|---------|-------------|
-| `apx dev start` | Start all dev servers (backend + frontend + OpenAPI watcher) |
-| `apx dev stop` | Stop all dev servers |
-| `apx dev status` | Check running server status and ports |
-| `apx dev check` | Check for TypeScript/Python errors |
-| `apx dev logs` | View recent logs (default: last 10m) |
-| `apx dev logs -f` | Follow/stream logs live |
-| `apx build` | Build for production |
+## 4. Backend (FastAPI) Rules
 
-## Detailed Patterns
+### Dependencies (MANDATORY)
+Always use typed dependencies from:
+`src/dot/backend/core.py`
 
-For backend patterns (DI, CRUD routers, AppConfig, lifespan) and frontend patterns (Suspense, mutations, selector, components), see `.claude/skills/apx/`.
+Never:
+- Instantiate Databricks clients manually
+- Access `request.app.state`
+
+Use:
+- `Dependencies.Client` (service principal)
+- `Dependencies.UserClient` (user context)
+- `Dependencies.Session` (DB session)
+- `Dependencies.Config`
+
+### API Design
+- Follow **3-model pattern**:
+  - `Entity` (DB)
+  - `EntityIn` (input)
+  - `EntityOut` (output)
+- Every route must include:
+  - `response_model`
+  - `operation_id`
+
+### Data Access
+- Query Gold tables for dashboard APIs
+- Avoid querying raw/silver layers from APIs
+
+---
+
+## 5. Frontend (React + Vite) Rules
+
+### Data Fetching
+- Always use `useXSuspense` hooks
+- Wrap with `Suspense` + `Skeleton`
+
+### Rendering Pattern
+- Render static UI immediately
+- Fetch API data via suspense
+
+### Error Handling
+- Use error boundaries for all API calls
+
+### Routing
+- Use `@tanstack/react-router`
+- Routes located in `src/dot/ui/routes/`
+
+### Components
+- Use shadcn/ui components
+- Prefer registry components via MCP tools
+- Organize by feature, not file type
+
+---
+
+## 6. apx Development Rules
+
+### Do's
+- Use MCP tools instead of CLI when available
+- Run `apx dev check` after changes
+- Use `search_registry_components` before building UI
+- Use `docs` MCP tool for Databricks SDK references
+
+### Don'ts
+- Do not manually regenerate OpenAPI client
+- Do not restart dev servers unnecessarily
+- Do not guess SDK APIs
+
+---
+
+## 7. Package Management
+
+- **Frontend:** `apx bun install` / `apx bun add`
+- **Python:** use `uv` (never `pip`)
+
+---
+
+## 8. Pipeline & Transformation Rules
+
+### Bronze
+- Raw ingestion only
+
+### Silver
+- Data cleansing and normalization
+- Standardize:
+  - Phase labels
+  - Status values
+
+### Gold
+- Precompute:
+  - KPI aggregates
+  - Phase counts
+  - Budget rollups
+  - Schedule distributions
+
+---
+
+## 9. Governance & Security
+
+- Enforce Unity Catalog for all data
+- No direct file access
+- Apply:
+  - Table-level permissions
+  - Row-level security where needed
+
+- Ensure auditability:
+  - Queries
+  - Access
+  - KPI generation
+
+---
+
+## 10. Dashboard Alignment Rules
+
+All outputs must support:
+
+### Executive Views
+- Portfolio summary
+- Budget vs contract comparisons
+- Schedule health
+
+### Drilldowns
+- Project-level details
+- Phase filtering
+- Improvement type analysis
+
+---
+
+## 11. Anti-Patterns (STRICT)
+
+- Do not compute KPIs in frontend
+- Do not mix raw and curated data
+- Do not bypass Unity Catalog
+- Do not duplicate metric definitions
+- Do not manually manage OpenAPI clients
+
+---
+
+## 12. Testing & Validation
+
+- Ensure:
+  - Totals reconcile (budget, contract, spend)
+  - Percentages sum correctly
+- Validate edge cases:
+  - Missing phases
+  - Partial financial data
+  - Late updates
+
+- Always run:
+  - `apx dev check`
+
+---
+
+## 13. MCP Tooling (Preferred Interface)
+
+Always prefer MCP tools over CLI:
+
+- `start`, `stop`, `restart`
+- `check`, `logs`
+- `search_registry_components`, `add_component`
+- `docs` (Databricks SDK)
+- `routes`, `get_route_info`
+
+---
+
+## 14. When Generating Code or Analysis
+
+Claude must:
+- Prioritize clarity and maintainability
+- Follow governed lakehouse patterns
+- Ensure outputs answer business questions
+- Avoid assumptions not grounded in data
+
+If uncertain:
+- Ask for clarification instead of guessing
+
+---
+
+## 15. Traffic Map Layers
+
+The Corridor Map (`src/dot/ui/components/traffic/corridor-map.tsx`) supports toggleable overlay layers:
+
+### Weather Layer
+- Uses **RainViewer** (free, no API key) for precipitation radar tiles
+- Uses **OpenWeatherMap** for clouds and temperature tiles (requires `VITE_OWM_API_KEY` in `.env`)
+- Controlled via a Select dropdown in the map card header
+- Layers render at 60% opacity over the base map
+
+### Traffic Camera Layer
+- Proxied from **Oregon DOT TripCheck** (`/api/traffic/cameras`)
+- Backend fetches from `https://tripcheck.com/Scripts/map/data/cctvinventory.js` and caches for 1 hour
+- 1,120 ODOT cameras with lat/lng, title, route, and still image filenames
+- Camera images served from `https://tripcheck.com/RoadCams/cams/{filename}`
+- Toggle button in map header shows/hides blue camera markers
+- Only cameras in the current viewport are rendered (performance optimization)
+- Clicking a marker shows a popup with camera title, route, and live still image
+- Uses non-suspense query (`useListTrafficCameras`) so camera failures don't crash the traffic page
+- SSL verification disabled on backend proxy due to macOS Python cert issues with TripCheck
+
+### Environment Variables
+- `VITE_OWM_API_KEY` — OpenWeatherMap API key (optional, enables clouds/temperature layers)
+- `DATABRICKS_CONFIG_PROFILE` — Databricks workspace profile
